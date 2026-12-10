@@ -116,13 +116,12 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
             Tema: ${theme.ifBlank { "escolhido pela IA" }}
             Versículo bíblico (copie exatamente, sem alterar): "$verse"
             Referência (copie exatamente): $reference
-            Crie uma reflexão acolhedora de 2 parágrafos curtos que conecte a sugestão ao versículo.
+            A sugestão escolhida deve aparecer INTEGRALMENTE e EXATAMENTE como foi escrita, sem trocar palavras, resumir ou criar outra mensagem.
+            Comece a resposta copiando literalmente a sugestão escolhida, incluindo título e frases.
+            Depois apresente o versículo entre aspas e, na linha seguinte, — e a referência.
+            Em seguida escreva dois parágrafos curtos de reflexão que complementem a sugestão, sem substituí-la.
             Não invente outros versículos ou referências. Não prometa cura, dinheiro ou resultados.
-            Formato obrigatório:
-            primeiro o versículo entre aspas
-            na linha seguinte — e a referência
-            depois dois parágrafos de reflexão
-            finalize exatamente com: Graça e paz a todos.
+            Finalize exatamente com: Graça e paz a todos.
             Devolva somente o texto final."""
             val body = JSONObject().put("contents", JSONArray().put(
                 JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
@@ -146,6 +145,7 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
                 if (result.length < 120 || result.length > 1800 ||
                     !normalized.contains(norm(verse)) ||
                     !normalized.contains(norm(reference)) ||
+                    !normalized.contains(norm(selected)) ||
                     !normalized.endsWith("graçaepazatodos")) null else result
             } finally { conn.disconnect() }
         } catch (e: Exception) { null }
