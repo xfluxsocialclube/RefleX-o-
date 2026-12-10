@@ -25,15 +25,23 @@ object Store {
         )
     }
 
-    fun saveSettings(c: Context, s: AppSettings) {
-        prefs(c).edit()
+    fun saveSettings(c: Context, s: AppSettings): Boolean {
+        val committed = prefs(c).edit()
             .putInt("hour", s.hour)
             .putInt("minute", s.minute)
             .putBoolean("aiEnabled", s.aiEnabled)
             .putString("apiKey", s.apiKey)
             .putString("model", s.model)
             .putString("defaultBook", s.defaultBook)
-            .apply()
+            .commit()
+        val stored = getSettings(c)
+        return committed &&
+            stored.hour == s.hour &&
+            stored.minute == s.minute &&
+            stored.aiEnabled == s.aiEnabled &&
+            stored.apiKey == s.apiKey &&
+            stored.model == s.model &&
+            stored.defaultBook == s.defaultBook
     }
 
     // ---------- Programação do mês ----------
