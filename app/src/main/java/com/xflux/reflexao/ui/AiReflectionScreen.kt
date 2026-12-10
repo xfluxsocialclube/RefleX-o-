@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.xflux.reflexao.ai.GeminiRefiner
 import com.xflux.reflexao.data.Store
 import com.xflux.reflexao.data.DayPlan
@@ -58,6 +59,10 @@ fun AiReflectionScreen() {
     var building by remember { mutableStateOf(false) }
     var finalContent by remember { mutableStateOf<PostContent?>(null) }
     var preview by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var chatInput by remember { mutableStateOf("") }
+    var chatLoading by remember { mutableStateOf(false) }
+    var pendingReflection by remember { mutableStateOf<String?>(null) }
+    val chatMessages = remember { mutableStateListOf<Pair<Boolean, String>>() }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -176,6 +181,95 @@ fun AiReflectionScreen() {
                         onClick = { context.startActivity(Intent(context, ShareActivity::class.java)) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Compartilhar no WhatsApp") }
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Converse com a IA", style = MaterialTheme.typography.titleLarge)
+                Text("Tire dúvidas, peça ideias ou solicite ajustes na sua reflexão.")
+                chatMessages.forEach { (fromUser, message) ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = if (fromUser) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Text(message, modifier = Modifier.padding(12.dp))
+                    }
+                }
+                if (pendingReflection != null) {
+                    Text("A IA preparou uma versão revisada. Confira antes de aplicar.")
+                    Button(
+                        onClick = {
+                            val current = finalContent
+                            val revised = pendingReflection
+                            if (current != null && revised != null) {
+                                val updated = current.copy(caption = revised, usedAi = true)
+                                Store.saveMessage(context, LocalDate.now(), updated)
+                                finalContent = updated
+                                pendingReflection = null
+                                scope.launch {
+                                    preview = withContext(Dispatchers.Default) {
+                                        ImageRenderer.render(updated, LocalDate.now()).asImageBitmap()
+                                    }
+                                }
+                                chatMessages.add(false to "Reflexão atualizada e salva.")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Aplicar à reflexão") }
+                }
+                OutlinedTextField(
+                    value = chatInput,
+                    onValueChange = { chatInput = it },
+                    label = { Text("Escreva sua mensagem") },
+                    placeholder = { Text("Ex.: deixe a reflexão mais curta e emocionante") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        val question = chatInput.trim()
+                        if (question.isNotBlank()) {
+                            chatMessages.add(true to question)
+                            chatInput = ""
+                            chatLoading = true
+                            pendingReflection = null
+                            scope.launch {
+                                val history = chatMessages.joinToString("\n") {
+                                    (if (it.first) "Pessoa: " else "Assistente: ") + it.second
+                                }
+                                val answer = withContext(Dispatchers.IO) {
+                                    GeminiRefiner.chat(
+                                        Store.getSettings(context),
+                                        history,
+                                        finalContent?.caption.orEmpty()
+                                    )
+                                }
+                                if (answer == null) {
+                                    chatMessages.add(false to "Não consegui responder. Confira a chave da API, o modelo e a internet em Ajustes.")
+                                } else if (answer.startsWith("[[REFLEXAO_ATUALIZADA]]")) {
+                                    val revised = answer.removePrefix("[[REFLEXAO_ATUALIZADA]]").trim()
+                                    if (finalContent != null && revised.isNotBlank()) {
+                                        pendingReflection = revised
+                                        chatMessages.add(false to "Preparei a alteração solicitada. Toque em Aplicar à reflexão para salvar.")
+                                    } else {
+                                        chatMessages.add(false to "Crie uma reflexão primeiro para que eu possa alterá-la.")
+                                    }
+                                } else {
+                                    chatMessages.add(false to answer)
+                                }
+                                chatLoading = false
+                            }
+                        }
+                    },
+                    enabled = !chatLoading && chatInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (chatLoading) CircularProgressIndicator() else Text("Enviar")
                 }
             }
         }
