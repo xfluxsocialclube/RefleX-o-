@@ -58,6 +58,6 @@ data class AppSettings(
     val minute: Int = 0,
     val aiEnabled: Boolean = false,
     val apiKey: String = "",
-    val model: String = "gemini-2.5-flash",
+    val model: String = "gemini-3.5-flash-lite",
     val defaultBook: String = "Salmos"
 )
