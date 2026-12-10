@@ -1,0 +1,48 @@
+name: Importar projeto do ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extrair projeto enviado
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="$(find . -maxdepth 1 -type f -iname '*.zip' ! -name 'importado.zip' -print -quit)"
+          if [ -z "$ZIP" ]; then
+            echo "::error::Envie o arquivo ZIP do projeto para a raiz do repositório antes de executar."
+            exit 1
+          fi
+          mkdir -p /tmp/reflexao-import
+          unzip -q "$ZIP" -d /tmp/reflexao-import
+          ROOT="/tmp/reflexao-import"
+          if [ ! -f "$ROOT/settings.gradle.kts" ]; then
+            FOUND="$(find /tmp/reflexao-import -mindepth 2 -maxdepth 3 -name settings.gradle.kts -print -quit)"
+            if [ -z "$FOUND" ]; then
+              echo "::error::Não encontrei settings.gradle.kts dentro do ZIP."
+              exit 1
+            fi
+            ROOT="$(dirname "$FOUND")"
+          fi
+          rsync -a --delete --exclude='.git/' "$ROOT/" ./ 
+          rm -f "$ZIP"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteração para importar."
+          else
+            git commit -m "Importa projeto Reflexão completo"
+            git push
+          fi
