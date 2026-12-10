@@ -41,7 +41,17 @@ object ImageRenderer {
         val canvas = Canvas(bmp)
         val day = date.toEpochDay()
         val rnd = Random(day)
-        val pal = palettes[(day % palettes.size).toInt()]
+        val themeKey = content.theme.lowercase()
+        val paletteIndex = when {
+            themeKey.contains("amor") || themeKey.contains("casamento") || themeKey.contains("relacion") -> 2
+            themeKey.contains("alegria") || themeKey.contains("conquista") || themeKey.contains("prosper") -> 5
+            themeKey.contains("paz") || themeKey.contains("saúde") || themeKey.contains("saude") -> 3
+            themeKey.contains("esperança") || themeKey.contains("esperanca") || themeKey.contains("recome") -> 1
+            themeKey.contains("trabalho") || themeKey.contains("sabedoria") || themeKey.contains("propósito") -> 4
+            themeKey.contains("saudade") || themeKey.contains("solidão") || themeKey.contains("solidao") -> 6
+            else -> (day % palettes.size).toInt()
+        }
+        val pal = palettes[paletteIndex]
 
         // Fundo em degradê
         val bg = Paint(Paint.ANTI_ALIAS_FLAG)
