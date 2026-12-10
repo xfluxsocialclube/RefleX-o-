@@ -122,6 +122,9 @@ fun TodayScreen() {
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
+    var selectedBook by remember {
+        mutableStateOf(Store.getPlan(ctx, today).book.ifBlank { Store.getSettings(ctx).defaultBook })
+    }
 
     LaunchedEffect(reload) {
         loading = true
@@ -145,6 +148,18 @@ fun TodayScreen() {
     ) {
         Text("Reflexão", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text(dateLabel(today))
+
+        Text("Escolha o livro bíblico para a mensagem de hoje", fontWeight = FontWeight.SemiBold)
+        BookDropdown(selectedBook) { book ->
+            selectedBook = book
+            val plans = Store.getPlans(ctx)
+            val current = plans[today.toString()] ?: DayPlan()
+            plans[today.toString()] = current.copy(book = book)
+            Store.savePlans(ctx, plans)
+            Store.clearMessage(ctx, today)
+            Store.setVariant(ctx, today, 0)
+            reload++
+        }
 
         if (loading) CircularProgressIndicator()
 
