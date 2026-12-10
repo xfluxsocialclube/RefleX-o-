@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xflux.reflexao.content.MessageBuilder
+import com.xflux.reflexao.ui.AiReflectionScreen
 import com.xflux.reflexao.data.AppSettings
 import com.xflux.reflexao.data.BibleBooks
 import com.xflux.reflexao.data.DayPlan
@@ -81,8 +82,8 @@ private fun dateLabel(d: LocalDate): String =
 fun ReflexaoApp() {
     MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF2C5364))) {
         var tab by remember { mutableIntStateOf(0) }
-        val titles = listOf("Hoje", "Programar", "Ajustes")
-        val icons = listOf("☀️", "🗓️", "⚙️")
+        val titles = listOf("Hoje", "IA", "Programar", "Ajustes")
+        val icons = listOf("☀️", "✨", "🗓️", "⚙️")
 
         Scaffold(
             bottomBar = {
@@ -101,7 +102,8 @@ fun ReflexaoApp() {
             Box(modifier = Modifier.padding(padding).fillMaxSize()) {
                 when (tab) {
                     0 -> TodayScreen()
-                    1 -> PlannerScreen()
+                    1 -> AiReflectionScreen()
+                    2 -> PlannerScreen()
                     else -> SettingsScreen()
                 }
             }
