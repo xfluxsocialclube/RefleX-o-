@@ -52,6 +52,57 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
             } catch (e: Exception) { null }
         }
 
+
+    /** Cria a reflexão completa usando um versículo obtido da fonte bíblica do app. */
+    suspend fun createReflection(
+        s: AppSettings,
+        selected: String,
+        theme: String,
+        verse: String,
+        reference: String
+    ): String? = withContext(Dispatchers.IO) {
+        try {
+            if (s.apiKey.isBlank()) return@withContext null
+            val prompt = """Você escreve para o aplicativo cristão Reflexão, em português do Brasil.
+            Sugestão escolhida pelo usuário: $selected
+            Tema: ${theme.ifBlank { "escolhido pela IA" }}
+            Versículo bíblico (copie exatamente, sem alterar): "$verse"
+            Referência (copie exatamente): $reference
+            Crie uma reflexão acolhedora de 2 parágrafos curtos que conecte a sugestão ao versículo.
+            Não invente outros versículos ou referências. Não prometa cura, dinheiro ou resultados.
+            Formato obrigatório:
+            primeiro o versículo entre aspas
+            na linha seguinte — e a referência
+            depois dois parágrafos de reflexão
+            finalize exatamente com: Graça e paz a todos.
+            Devolva somente o texto final."""
+            val body = JSONObject().put("contents", JSONArray().put(
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+            ))
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+                s.model.trim().ifBlank { "gemini-2.5-flash" } + ":generateContent"
+            val conn = URL(url).openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 15000
+                conn.readTimeout = 45000
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("x-goog-api-key", s.apiKey.trim())
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode != 200) return@withContext null
+                val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                val result = JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
+                val normalized = norm(result)
+                if (result.length < 120 || result.length > 1800 ||
+                    !normalized.contains(norm(verse)) ||
+                    !normalized.contains(norm(reference)) ||
+                    !normalized.endsWith("graçaepazatodos")) null else result
+            } finally { conn.disconnect() }
+        } catch (e: Exception) { null }
+    }
+
     suspend fun refine(s: AppSettings, content: PostContent): String? = withContext(Dispatchers.IO) {
         try {
             val themeLine = if (content.theme.isNotBlank()) content.theme else "livre"
