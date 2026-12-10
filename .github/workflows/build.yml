@@ -31,9 +31,13 @@ jobs:
       - name: Compilar o APK
         run: gradle assembleDebug --stacktrace --no-daemon
 
+      - name: Renomear APK com número do teste
+        run: |
+          mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Reflexao-Teste-${{ github.run_number }}.apk"
+
       - name: Guardar o APK para download
         uses: actions/upload-artifact@v4
         with:
-          name: Reflexao-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: Reflexao-Teste-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/Reflexao-Teste-${{ github.run_number }}.apk
           if-no-files-found: error
