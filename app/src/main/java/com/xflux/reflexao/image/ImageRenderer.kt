@@ -39,8 +39,11 @@ object ImageRenderer {
         val h = HEIGHT.toFloat()
         val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val day = date.toEpochDay()
-        val rnd = Random(day)
+        // A arte acompanha o conteúdo: mensagens diferentes podem receber fundos diferentes,
+        // mesmo quando são geradas no mesmo dia.
+        val contentSeed = (content.theme + "|" + content.text + "|" + content.reference)
+            .hashCode().toLong() and 0x7FFFFFFF
+        val rnd = Random(contentSeed)
         val themeKey = content.theme.lowercase()
         val paletteIndex = when {
             themeKey.contains("amor") || themeKey.contains("casamento") || themeKey.contains("relacion") -> 2
@@ -49,7 +52,7 @@ object ImageRenderer {
             themeKey.contains("esperança") || themeKey.contains("esperanca") || themeKey.contains("recome") -> 1
             themeKey.contains("trabalho") || themeKey.contains("sabedoria") || themeKey.contains("propósito") -> 4
             themeKey.contains("saudade") || themeKey.contains("solidão") || themeKey.contains("solidao") -> 6
-            else -> (day % palettes.size).toInt()
+            else -> (contentSeed % palettes.size).toInt()
         }
         val pal = palettes[paletteIndex]
 
