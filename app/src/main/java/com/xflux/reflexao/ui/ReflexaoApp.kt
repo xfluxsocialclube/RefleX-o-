@@ -175,7 +175,11 @@ fun TodayScreen() {
 
         content?.let { c ->
             Card(modifier = Modifier.fillMaxWidth()) {
-                Text(c.caption, modifier = Modifier.padding(16.dp))
+                Text(
+                    c.caption,
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 23.sp)
+                )
             }
             if (c.usedAi) Text("Mensagem refinada pela IA hoje.")
         }
