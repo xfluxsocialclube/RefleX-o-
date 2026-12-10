@@ -444,7 +444,7 @@ fun SettingsScreen() {
                     minute = minute,
                     aiEnabled = aiOn,
                     apiKey = apiKey.trim(),
-                    model = model.trim().ifBlank { "gemini-2.5-flash" },
+                    model = model.trim().ifBlank { "gemini-3.5-flash-lite" },
                     defaultBook = book
                 )
                 val ok = Store.saveSettings(ctx, settings)
@@ -471,7 +471,7 @@ fun SettingsScreen() {
                     minute = minute,
                     aiEnabled = aiOn,
                     apiKey = apiKey.trim(),
-                    model = model.trim().ifBlank { "gemini-2.5-flash" },
+                    model = model.trim().ifBlank { "gemini-3.5-flash-lite" },
                     defaultBook = book
                 )
                 scope.launch {
