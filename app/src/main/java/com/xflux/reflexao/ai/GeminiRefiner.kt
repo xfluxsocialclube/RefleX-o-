@@ -151,6 +151,44 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
         } catch (e: Exception) { null }
     }
 
+    /** Conversa livre com a IA; quando editar a reflexão atual, devolve uma versão aplicável. */
+    suspend fun chat(s: AppSettings, conversation: String, currentReflection: String): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                if (s.apiKey.isBlank()) return@withContext null
+                val prompt = """Você é a assistente conversacional do aplicativo Reflexão. Converse em português do Brasil com acolhimento, clareza e naturalidade.
+A pessoa pode fazer perguntas, pedir ideias, temas, mensagens, explicações bíblicas ou solicitar ajustes na reflexão atual.
+Histórico da conversa:
+$conversation
+Reflexão atual do aplicativo:
+${currentReflection.ifBlank { "(nenhuma reflexão foi gerada ainda)" }}
+Se a pessoa pedir para corrigir, encurtar, ampliar, mudar o tom ou alterar a reflexão atual, devolva a reflexão COMPLETA revisada, preservando exatamente o versículo e a referência bíblica existentes e mantendo "Graça e paz a todos." no final. Nesse caso, comece a resposta exatamente com [[REFLEXAO_ATUALIZADA]] em uma linha separada e depois escreva a versão completa.
+Se a pessoa fizer uma pergunta ou pedir algo que não seja uma alteração da reflexão atual, responda como uma conversa normal, sem usar o marcador.
+Nunca invente referências bíblicas, não prometa cura, dinheiro ou resultados. Não afirme que alterou a tela ou salvou algo sem que a pessoa toque em Aplicar.
+Responda de forma objetiva e útil."""
+                val body = JSONObject().put("contents", JSONArray().put(
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                ))
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+                    s.model.trim().ifBlank { "gemini-3.5-flash-lite" } + ":generateContent"
+                val conn = URL(url).openConnection() as HttpURLConnection
+                try {
+                    conn.requestMethod = "POST"
+                    conn.doOutput = true
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 45000
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.setRequestProperty("x-goog-api-key", s.apiKey.trim())
+                    conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode != 200) return@withContext null
+                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+                        .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
+                        .getString("text").trim().takeIf { it.isNotBlank() }
+                } finally { conn.disconnect() }
+            } catch (e: Exception) { null }
+        }
+
     suspend fun refine(s: AppSettings, content: PostContent): String? = withContext(Dispatchers.IO) {
         try {
             val themeLine = if (content.theme.isNotBlank()) content.theme else "livre"
