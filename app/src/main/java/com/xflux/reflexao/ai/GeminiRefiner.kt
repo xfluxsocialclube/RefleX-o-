@@ -119,8 +119,8 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
             A sugestão escolhida deve aparecer INTEGRALMENTE e EXATAMENTE como foi escrita, sem trocar palavras, resumir ou criar outra mensagem.
             Comece a resposta copiando literalmente a sugestão escolhida, incluindo título e frases.
             Depois apresente o versículo entre aspas e, na linha seguinte, — e a referência.
-            Em seguida escreva dois parágrafos curtos de reflexão que complementem a sugestão, sem substituí-la.
-            Não invente outros versículos ou referências. Não prometa cura, dinheiro ou resultados.
+            Em seguida escreva somente DOIS parágrafos curtos, com no máximo uma frase cada e até 20 palavras por parágrafo. A reflexão deve complementar a sugestão sem repeti-la.
+            Mantenha a resposta inteira objetiva, com no máximo 120 palavras. Não invente outros versículos ou referências. Não prometa cura, dinheiro ou resultados.
             Finalize exatamente com: Graça e paz a todos.
             Devolva somente o texto final."""
             val body = JSONObject().put("contents", JSONArray().put(
@@ -142,7 +142,7 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
                 val result = JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
                 val normalized = norm(result)
-                if (result.length < 120 || result.length > 1800 ||
+                if (result.length < 120 || result.length > 1200 ||
                     !normalized.contains(norm(verse)) ||
                     !normalized.contains(norm(reference)) ||
                     !normalized.contains(norm(selected)) ||
