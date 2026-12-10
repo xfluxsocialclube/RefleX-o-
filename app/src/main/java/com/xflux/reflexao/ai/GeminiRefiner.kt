@@ -15,6 +15,54 @@ import java.net.URL
  */
 object GeminiRefiner {
 
+
+    /** Testa a chave/modelo e devolve um diagnóstico legível; null significa sucesso. */
+    suspend fun testConnection(s: AppSettings): String? = withContext(Dispatchers.IO) {
+        if (s.apiKey.isBlank()) return@withContext "Informe a chave da API antes de testar."
+        val model = s.model.trim().ifBlank { "gemini-2.5-flash" }
+        try {
+            val body = JSONObject().put("contents", JSONArray().put(
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Responda somente: OK")))
+            ))
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+            val conn = URL(url).openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("x-goog-api-key", s.apiKey.trim())
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code in 200..299) {
+                    val text = JSONObject(response).getJSONArray("candidates").getJSONObject(0)
+                        .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+                    if (text.isNotBlank()) null else "A API respondeu, mas não retornou texto."
+                } else {
+                    val message = try {
+                        JSONObject(response).getJSONObject("error").optString("message")
+                    } catch (_: Exception) { response.take(240) }
+                    when (code) {
+                        400 -> "Requisição inválida (400): $message"
+                        401, 403 -> "Chave sem autorização (HTTP $code): $message"
+                        404 -> "Modelo não encontrado (404). Confira o nome do modelo: $model. $message"
+                        429 -> "Limite de uso da API atingido (429): $message"
+                        else -> "Erro da Gemini API (HTTP $code): $message"
+                    }
+                }
+            } finally { conn.disconnect() }
+        } catch (e: java.net.UnknownHostException) {
+            "Sem conexão com a internet ou servidor DNS indisponível."
+        } catch (e: java.net.SocketTimeoutException) {
+            "A Gemini demorou para responder. Tente novamente."
+        } catch (e: Exception) {
+            "Falha ao testar a Gemini: ${e.message ?: e.javaClass.simpleName}"
+        }
+    }
+
     /** Gera três opções curtas a partir do sentimento e/ou tema informado. */
     suspend fun suggest(s: AppSettings, feeling: String, theme: String): List<String>? =
         withContext(Dispatchers.IO) {
