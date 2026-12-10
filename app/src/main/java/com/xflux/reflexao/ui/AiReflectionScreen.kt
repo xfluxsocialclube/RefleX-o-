@@ -164,7 +164,13 @@ fun AiReflectionScreen() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Reflexão pronta", style = MaterialTheme.typography.titleLarge)
-                    Text(result.caption)
+                    Text(
+                        result.caption,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 16.sp,
+                            lineHeight = 23.sp
+                        )
+                    )
                     preview?.let { Image(bitmap = it, contentDescription = "Arte da reflexão", modifier = Modifier.fillMaxWidth()) }
                     Button(
                         onClick = { context.startActivity(Intent(context, ShareActivity::class.java)) },
