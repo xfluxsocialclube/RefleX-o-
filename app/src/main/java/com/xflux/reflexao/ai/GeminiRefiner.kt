@@ -19,7 +19,7 @@ object GeminiRefiner {
     /** Testa a chave/modelo e devolve um diagnóstico legível; null significa sucesso. */
     suspend fun testConnection(s: AppSettings): String? = withContext(Dispatchers.IO) {
         if (s.apiKey.isBlank()) return@withContext "Informe a chave da API antes de testar."
-        val model = s.model.trim().ifBlank { "gemini-2.5-flash" }
+        val model = s.model.trim().ifBlank { "gemini-3.5-flash-lite" }
         try {
             val body = JSONObject().put("contents", JSONArray().put(
                 JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Responda somente: OK")))
@@ -76,7 +76,7 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
                     JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
                 ))
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
-                    s.model.trim().ifBlank { "gemini-2.5-flash" } + ":generateContent"
+                    s.model.trim().ifBlank { "gemini-3.5-flash-lite" } + ":generateContent"
                 val conn = URL(url).openConnection() as HttpURLConnection
                 try {
                     conn.requestMethod = "POST"
@@ -128,7 +128,7 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
                 JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
             ))
             val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
-                s.model.trim().ifBlank { "gemini-2.5-flash" } + ":generateContent"
+                s.model.trim().ifBlank { "gemini-3.5-flash-lite" } + ":generateContent"
             val conn = URL(url).openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
@@ -177,7 +177,7 @@ Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. R
             )
 
             val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
-                s.model.trim() + ":generateContent"
+                s.model.trim().ifBlank { "gemini-3.5-flash-lite" } + ":generateContent"
             val conn = URL(url).openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
