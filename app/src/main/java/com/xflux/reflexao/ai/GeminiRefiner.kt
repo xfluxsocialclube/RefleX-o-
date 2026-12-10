@@ -15,6 +15,43 @@ import java.net.URL
  */
 object GeminiRefiner {
 
+    /** Gera três opções curtas a partir do sentimento e/ou tema informado. */
+    suspend fun suggest(s: AppSettings, feeling: String, theme: String): List<String>? =
+        withContext(Dispatchers.IO) {
+            try {
+                if (s.apiKey.isBlank()) return@withContext null
+                val prompt = """Você é o assistente do aplicativo Reflexão. Escreva exatamente três sugestões diferentes de mensagens inspiradoras em português do Brasil.
+Tema escolhido: ${theme.ifBlank { "livre" }}
+O que a pessoa está sentindo ou pediu: ${feeling.ifBlank { "Uma mensagem positiva para hoje" }}
+Cada sugestão deve ter um título curto e um texto acolhedor de 2 a 3 frases. Respeite o sentimento sem julgar, sem prometer cura ou resultados. Não invente citações bíblicas nem referências. Separe cada opção em uma linha iniciada por 1., 2. e 3. Não inclua introdução nem conclusão."""
+                val body = JSONObject().put("contents", JSONArray().put(
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                ))
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+                    s.model.trim().ifBlank { "gemini-2.5-flash" } + ":generateContent"
+                val conn = URL(url).openConnection() as HttpURLConnection
+                try {
+                    conn.requestMethod = "POST"
+                    conn.doOutput = true
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 30000
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.setRequestProperty("x-goog-api-key", s.apiKey.trim())
+                    conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode != 200) return@withContext null
+                    val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                    val raw = JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+                        .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
+                        .getString("text")
+                    val options = raw.lines().map { it.trim().replace(Regex("^[-*]\\s*"), "") }
+                        .filter { it.matches(Regex("^[123][.)]\\s*.+")) }
+                        .map { it.replace(Regex("^[123][.)]\\s*"), "").trim() }
+                        .filter { it.length > 20 }.take(3)
+                    if (options.size == 3) options else null
+                } finally { conn.disconnect() }
+            } catch (e: Exception) { null }
+        }
+
     suspend fun refine(s: AppSettings, content: PostContent): String? = withContext(Dispatchers.IO) {
         try {
             val themeLine = if (content.theme.isNotBlank()) content.theme else "livre"
