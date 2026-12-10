@@ -1,5 +1,7 @@
 package com.xflux.reflexao.ui
 
+import android.content.Intent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +21,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.xflux.reflexao.ai.GeminiRefiner
 import com.xflux.reflexao.data.Store
+import com.xflux.reflexao.data.DayPlan
+import com.xflux.reflexao.data.PostContent
+import com.xflux.reflexao.content.BibleSource
+import com.xflux.reflexao.image.ImageRenderer
+import com.xflux.reflexao.share.ShareActivity
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +55,9 @@ fun AiReflectionScreen() {
     var error by remember { mutableStateOf("") }
     var options by remember { mutableStateOf<List<String>>(emptyList()) }
     var selected by remember { mutableStateOf("") }
+    var building by remember { mutableStateOf(false) }
+    var finalContent by remember { mutableStateOf<PostContent?>(null) }
+    var preview by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -82,6 +94,8 @@ fun AiReflectionScreen() {
                 error = ""
                 options = emptyList()
                 selected = ""
+                finalContent = null
+                preview = null
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
                         GeminiRefiner.suggest(
@@ -106,7 +120,32 @@ fun AiReflectionScreen() {
         options.forEachIndexed { index, option ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { selected = option }
+                onClick = {
+                    selected = option
+                    building = true
+                    error = ""
+                    finalContent = null
+                    preview = null
+                    scope.launch {
+                        val settings = Store.getSettings(context)
+                        val today = LocalDate.now()
+                        val core = withContext(Dispatchers.IO) {
+                            BibleSource.generate(context, today, DayPlan(book = settings.defaultBook, theme = theme), 0)
+                        }
+                        val caption = GeminiRefiner.createReflection(settings, option, theme, core.text, core.reference)
+                        if (caption == null) {
+                            error = "Não consegui montar a reflexão completa. Confira a chave API e a internet e tente novamente."
+                        } else {
+                            val result = PostContent(core.text, core.reference, theme.ifBlank { "Reflexão" }, caption, true)
+                            Store.saveMessage(context, today, result)
+                            finalContent = result
+                            preview = withContext(Dispatchers.Default) {
+                                ImageRenderer.render(result, today).asImageBitmap()
+                            }
+                        }
+                        building = false
+                    }
+                }
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Opção ${index + 1}", style = MaterialTheme.typography.labelLarge,
@@ -117,12 +156,20 @@ fun AiReflectionScreen() {
                 }
             }
         }
-        if (selected.isNotBlank()) {
+        if (building) {
+            CircularProgressIndicator()
+            Text("Preparando versículo, reflexão completa e arte para compartilhar…")
+        }
+        finalContent?.let { result ->
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Sua escolha", style = MaterialTheme.typography.titleMedium)
-                    Text(selected)
-                    Text("Esta sugestão foi gerada pela IA. A criação da reflexão completa, versículo e imagem personalizada será uma etapa seguinte.")
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Reflexão pronta", style = MaterialTheme.typography.titleLarge)
+                    Text(result.caption)
+                    preview?.let { Image(bitmap = it, contentDescription = "Arte da reflexão", modifier = Modifier.fillMaxWidth()) }
+                    Button(
+                        onClick = { context.startActivity(Intent(context, ShareActivity::class.java)) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Compartilhar no WhatsApp") }
                 }
             }
         }
