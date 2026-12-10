@@ -57,7 +57,7 @@ fun AiReflectionScreen() {
     var options by remember { mutableStateOf<List<String>>(emptyList()) }
     var selected by remember { mutableStateOf("") }
     var building by remember { mutableStateOf(false) }
-    var finalContent by remember { mutableStateOf<PostContent?>(null) }
+    var finalContent by remember { mutableStateOf(Store.getMessage(context, LocalDate.now())) }
     var preview by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var chatInput by remember { mutableStateOf("") }
     var chatLoading by remember { mutableStateOf(false) }
