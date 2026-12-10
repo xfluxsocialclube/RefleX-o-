@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.xflux.reflexao.ai.GeminiRefiner
 import com.xflux.reflexao.content.MessageBuilder
 import com.xflux.reflexao.data.AppSettings
 import com.xflux.reflexao.data.BibleBooks
@@ -380,6 +381,10 @@ fun SettingsScreen() {
     var model by remember { mutableStateOf(initial.model) }
     var book by remember { mutableStateOf(initial.defaultBook) }
     var saved by remember { mutableStateOf(false) }
+    var saveStatus by remember { mutableStateOf("") }
+    var statusIsError by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -434,25 +439,58 @@ fun SettingsScreen() {
 
         Button(
             onClick = {
-                Store.saveSettings(
-                    ctx,
-                    AppSettings(
-                        hour = hour,
-                        minute = minute,
-                        aiEnabled = aiOn,
-                        apiKey = apiKey.trim(),
-                        model = model.trim().ifBlank { "gemini-2.5-flash" },
-                        defaultBook = book
-                    )
+                val settings = AppSettings(
+                    hour = hour,
+                    minute = minute,
+                    aiEnabled = aiOn,
+                    apiKey = apiKey.trim(),
+                    model = model.trim().ifBlank { "gemini-2.5-flash" },
+                    defaultBook = book
                 )
-                Scheduler.schedule(ctx, Scheduler.Mode.REPLACE)
-                saved = true
+                val ok = Store.saveSettings(ctx, settings)
+                if (ok) {
+                    Scheduler.schedule(ctx, Scheduler.Mode.REPLACE)
+                    saved = true
+                    statusIsError = false
+                    saveStatus = "Configurações salvas e verificadas neste aparelho."
+                } else {
+                    saved = false
+                    statusIsError = true
+                    saveStatus = "Não foi possível confirmar a gravação. Tente novamente."
+                }
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Salvar") }
 
-        if (saved) {
-            Text("Salvo. Próxima notificação às " + "%02d".format(hour) + ":" + "%02d".format(minute) + ".")
+        Button(
+            onClick = {
+                testing = true
+                saveStatus = ""
+                val settings = AppSettings(
+                    hour = hour,
+                    minute = minute,
+                    aiEnabled = aiOn,
+                    apiKey = apiKey.trim(),
+                    model = model.trim().ifBlank { "gemini-2.5-flash" },
+                    defaultBook = book
+                )
+                scope.launch {
+                    val problem = GeminiRefiner.testConnection(settings)
+                    testing = false
+                    statusIsError = problem != null
+                    saveStatus = problem ?: "Gemini conectada! A chave e o modelo responderam corretamente."
+                }
+            },
+            enabled = !testing,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (testing) "Testando conexão..." else "Testar conexão com Gemini") }
+
+        if (saveStatus.isNotBlank()) {
+            Text(
+                saveStatus,
+                color = if (statusIsError) MaterialTheme.colorScheme.error else Color(0xFF187A43),
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
