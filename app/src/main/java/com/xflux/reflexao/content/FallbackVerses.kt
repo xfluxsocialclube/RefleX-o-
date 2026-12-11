@@ -20,4 +20,22 @@ object FallbackVerses {
         FallbackVerse("Jeremias", "Jeremias 29:11", "Porque eu bem sei os pensamentos que penso de vós, diz o Senhor; pensamentos de paz, e não de mal, para vos dar o fim que esperais."),
         FallbackVerse("1 Pedro", "1 Pedro 5:7", "Lançando sobre ele toda a vossa ansiedade, porque ele tem cuidado de vós.")
     )
+
+    fun pick(text: String, seed: Long, recent: List<String>, bookPt: String = ""): FallbackVerse {
+        val normalized = text.lowercase()
+        val themed = when {
+            listOf("família", "familia", "amor", "amizade", "relacionamento").any { normalized.contains(it) } ->
+                all.filter { it.ref in listOf("João 3:16", "Romanos 8:28", "Salmos 133:1") }
+            listOf("medo", "ansiedade", "triste", "angústia", "angustia", "preocup").any { normalized.contains(it) } ->
+                all.filter { it.ref in listOf("Salmos 46:1", "Isaías 41:10", "Mateus 11:28", "1 Pedro 5:7") }
+            listOf("fé", "fe", "esperança", "esperanca", "força", "forca", "coragem").any { normalized.contains(it) } ->
+                all.filter { it.ref in listOf("Filipenses 4:13", "Josué 1:9", "Jeremias 29:11") }
+            listOf("sabedoria", "decisão", "decisao", "caminho", "direção", "direcao").any { normalized.contains(it) } ->
+                all.filter { it.ref in listOf("Provérbios 3:5", "Salmos 37:5", "Mateus 6:33") }
+            else -> all
+        }
+        val allowed = themed.filter { !recent.contains(it.ref) && (bookPt.isBlank() || it.book.equals(bookPt, true)) }
+        val pool = allowed.ifEmpty { all.filter { !recent.contains(it.ref) } }.ifEmpty { all }
+        return pool[Math.floorMod(seed, pool.size.toLong()).toInt()]
+    }
 }
