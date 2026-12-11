@@ -5,7 +5,12 @@ import com.xflux.reflexao.data.DayPlan
 import java.time.LocalDate
 
 /** Texto principal + referência (a referência pode ficar vazia). */
-data class CoreContent(val text: String, val reference: String)
+data class CoreContent(
+    val text: String,
+    val reference: String,
+    /** Preenchido quando foi usado um versículo de reserva (explica o motivo). */
+    val offlineReason: String = ""
+)
 
 /**
  * Para ampliar o app (reflexões, frases, outros conteúdos): crie um novo objeto que
