@@ -28,7 +28,7 @@ import com.xflux.reflexao.ai.GeminiRefiner
 import com.xflux.reflexao.data.Store
 import com.xflux.reflexao.data.DayPlan
 import com.xflux.reflexao.data.PostContent
-import com.xflux.reflexao.content.BibleSource
+import com.xflux.reflexao.content.VerseChooser
 import com.xflux.reflexao.image.ImageRenderer
 import com.xflux.reflexao.share.ShareActivity
 import java.time.LocalDate
@@ -54,6 +54,7 @@ fun AiReflectionScreen() {
     var menuOpen by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
     var options by remember { mutableStateOf<List<String>>(emptyList()) }
     var selected by remember { mutableStateOf("") }
     var building by remember { mutableStateOf(false) }
@@ -122,6 +123,7 @@ fun AiReflectionScreen() {
 
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        if (notice.isNotBlank()) Text(notice, style = MaterialTheme.typography.bodySmall)
         options.forEachIndexed { index, option ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,14 +136,14 @@ fun AiReflectionScreen() {
                     scope.launch {
                         val settings = Store.getSettings(context)
                         val today = LocalDate.now()
-                        val core = withContext(Dispatchers.IO) {
-                            BibleSource.generate(context, today, DayPlan(book = settings.defaultBook, theme = theme), 0)
-                        }
+                        val themeText = if (theme == "Todos os temas") "" else theme
+                        val core = VerseChooser.choose(context, settings, option, feeling.trim(), themeText)
+                        notice = core.offlineReason
                         val caption = GeminiRefiner.createReflection(settings, option, theme, core.text, core.reference)
                         if (caption == null) {
                             error = "Não consegui montar a reflexão completa. Confira a chave API e a internet e tente novamente."
                         } else {
-                            val result = PostContent(core.text, core.reference, theme.ifBlank { "Reflexão" }, caption, true)
+                            val result = PostContent(core.text, core.reference, if (theme == "Todos os temas") "Reflexão" else theme, caption, true)
                             Store.saveMessage(context, today, result)
                             finalContent = result
                             preview = withContext(Dispatchers.Default) {

@@ -190,8 +190,8 @@ Responda de forma objetiva e útil."""
         }
 
     /**
-     * Pede à IA apenas a passagem que combina com o tema e a mensagem.
-     * O texto é obtido posteriormente na fonte bíblica do aplicativo.
+     * Pede à IA APENAS a passagem (Livro|capítulo|versículo) que combina com o tema e a mensagem.
+     * O texto do versículo é sempre buscado depois na fonte bíblica, nunca escrito pela IA.
      */
     suspend fun suggestReference(
         s: AppSettings,
@@ -203,17 +203,22 @@ Responda de forma objetiva e útil."""
         try {
             if (s.apiKey.isBlank()) return@withContext null
             val names = com.xflux.reflexao.data.BibleBooks.all.joinToString(", ") { it.pt }
-            val prompt = "Escolha UM versículo bíblico que combine com a mensagem.\\n" +
-                "Tema: " + theme.ifBlank { "livre" } + "\\n" +
-                "Sentimento/pedido: " + feeling + "\\nMensagem: " + selected + "\\n" +
-                "Responda somente Livro|capítulo|versículo. Use um destes livros: " + names +
-                ". Não repita: " + recent.take(25).joinToString("; ")
+            val prompt = "Escolha UM versículo bíblico (Almeida) que combine de verdade com a mensagem abaixo.\n" +
+                "Tema: " + theme.ifBlank { "livre" } + "\n" +
+                "O que a pessoa sente ou pediu: " + feeling.ifBlank { "uma mensagem positiva para hoje" } + "\n" +
+                "Mensagem escolhida: " + selected + "\n\n" +
+                "Responda SOMENTE neste formato, em uma linha: Livro|capítulo|versículo\n" +
+                "Exemplo: Salmos|34|18\n" +
+                "Use exatamente um destes nomes de livro: " + names + ".\n" +
+                "Indique um único versículo (não um intervalo). Varie: não repita estas passagens recentes: " +
+                (if (recent.isEmpty()) "nenhuma" else recent.take(25).joinToString("; ")) + ".\n" +
+                "Sem explicações."
             val body = JSONObject().put("contents", JSONArray().put(
                 JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
             ))
-            val model = s.model.trim().ifBlank { "gemini-3.5-flash-lite" }
-            val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
-                .openConnection() as HttpURLConnection
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+                s.model.trim().ifBlank { "gemini-3.5-flash-lite" } + ":generateContent"
+            val conn = URL(url).openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = "POST"
                 conn.doOutput = true
@@ -223,20 +228,26 @@ Responda de forma objetiva e útil."""
                 conn.setRequestProperty("x-goog-api-key", s.apiKey.trim())
                 conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 if (conn.responseCode != 200) return@withContext null
-                val response = conn.inputStream.bufferedReader().use { it.readText() }
-                val raw = JSONObject(response).getJSONArray("candidates").getJSONObject(0)
-                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
-                val parts = raw.lines().firstOrNull { it.contains("|") }?.trim()?.split("|")
+                val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                val raw = JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
+                    .getString("text")
+                val line = raw.lines().map { it.trim().trim('`') }.firstOrNull { it.contains("|") }
                     ?: return@withContext null
+                val parts = line.split("|").map { it.trim() }
                 if (parts.size < 3) return@withContext null
-                val book = com.xflux.reflexao.data.BibleBooks.find(parts[0].trim()) ?: return@withContext null
-                val chapter = parts[1].trim().toIntOrNull() ?: return@withContext null
-                val verse = parts[2].trim().toIntOrNull() ?: return@withContext null
-                if (chapter !in 1..book.chapters || verse < 1) return@withContext null
+                val book = com.xflux.reflexao.data.BibleBooks.find(parts[0]) ?: return@withContext null
+                val chapter = parts[1].toIntOrNull() ?: return@withContext null
+                val verse = parts[2].toIntOrNull() ?: return@withContext null
+                if (chapter < 1 || chapter > book.chapters || verse < 1) return@withContext null
                 if (recent.contains(book.pt + " " + chapter + ":" + verse)) return@withContext null
                 Triple(book, chapter, verse)
-            } finally { conn.disconnect() }
-        } catch (_: Exception) { null }
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     suspend fun refine(s: AppSettings, content: PostContent): String? = withContext(Dispatchers.IO) {
