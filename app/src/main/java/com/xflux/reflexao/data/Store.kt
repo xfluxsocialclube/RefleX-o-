@@ -103,6 +103,15 @@ object Store {
         prefs(c).edit().putString("ai_used_date", date.toString()).apply()
     }
 
+    // ---------- Versículos recentes (evita repetir) ----------
+    fun getRecentRefs(c: Context): List<String> =
+        (prefs(c).getString("recent_refs", "") ?: "").split("|").filter { it.isNotBlank() }
+
+    fun addRecentRef(c: Context, ref: String) {
+        val list = (listOf(ref) + getRecentRefs(c).filter { it != ref }).take(40)
+        prefs(c).edit().putString("recent_refs", list.joinToString("|")).apply()
+    }
+
     // ---------- Limpeza ----------
     fun cleanOld(c: Context, today: LocalDate) {
         val p = prefs(c)
