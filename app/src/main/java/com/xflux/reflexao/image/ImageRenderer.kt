@@ -39,8 +39,7 @@ object ImageRenderer {
         val h = HEIGHT.toFloat()
         val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        // A arte acompanha o conteúdo: mensagens diferentes podem receber fundos diferentes,
-        // mesmo quando são geradas no mesmo dia.
+        // O tema influencia somente a paleta; nunca aparece como título na imagem.
         val contentSeed = (content.theme + "|" + content.text + "|" + content.reference)
             .hashCode().toLong() and 0x7FFFFFFF
         val rnd = Random(contentSeed)
@@ -56,12 +55,10 @@ object ImageRenderer {
         }
         val pal = palettes[paletteIndex]
 
-        // Fundo em degradê
         val bg = Paint(Paint.ANTI_ALIAS_FLAG)
         bg.shader = LinearGradient(0f, 0f, w * 0.4f, h, pal.top, pal.bottom, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, bg)
 
-        // Brilhos suaves
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         val rgb = pal.glow and 0x00FFFFFF
         repeat(5) {
@@ -74,20 +71,8 @@ object ImageRenderer {
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG)
         linePaint.color = 0x99FFFFFF.toInt()
+        canvas.drawRect(w / 2f - 60f, 190f, w / 2f + 60f, 194f, linePaint)
 
-        // Tema do dia (rótulo pequeno no topo)
-        if (content.theme.isNotBlank()) {
-            val lp = TextPaint(Paint.ANTI_ALIAS_FLAG)
-            lp.color = 0xCCFFFFFF.toInt()
-            lp.textSize = 44f
-            lp.letterSpacing = 0.25f
-            lp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            lp.textAlign = Paint.Align.CENTER
-            canvas.drawText(content.theme.take(40).uppercase(), w / 2f, 230f, lp)
-        }
-        canvas.drawRect(w / 2f - 60f, 290f, w / 2f + 60f, 294f, linePaint)
-
-        // Texto principal, reduzindo a fonte até caber
         val textWidth = 900
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
         tp.color = 0xFFFFFFFF.toInt()
@@ -96,13 +81,13 @@ object ImageRenderer {
         val display = content.displayText()
         var size = 84f
         var layout = layoutFor(display, tp, size, textWidth)
-        while (layout.height > 960 && size > 28f) {
+        while (layout.height > 1050 && size > 28f) {
             size -= 4f
             layout = layoutFor(display, tp, size, textWidth)
         }
 
-        val areaTop = 340f
-        val areaHeight = 1220f
+        val areaTop = 230f
+        val areaHeight = 1330f
         val block = layout.height + 110f
         val top = areaTop + maxOf(0f, (areaHeight - block) / 2f)
 
@@ -111,7 +96,6 @@ object ImageRenderer {
         layout.draw(canvas)
         canvas.restore()
 
-        // Referência
         if (content.reference.isNotBlank()) {
             val rp = TextPaint(Paint.ANTI_ALIAS_FLAG)
             rp.color = 0xFFFFD98A.toInt()
@@ -121,7 +105,6 @@ object ImageRenderer {
             canvas.drawText(content.reference, w / 2f, top + layout.height + 100f, rp)
         }
 
-        // Marca discreta
         val bp = TextPaint(Paint.ANTI_ALIAS_FLAG)
         bp.color = 0x88FFFFFF.toInt()
         bp.textSize = 40f
@@ -142,15 +125,12 @@ object ImageRenderer {
             .build()
     }
 
-    /** Gera a imagem e salva na pasta de cache compartilhável (FileProvider). */
     fun renderToFile(context: Context, content: PostContent, date: LocalDate): File {
         val bmp = render(content, date)
         val dir = File(context.cacheDir, "shared")
         dir.mkdirs()
         val file = File(dir, "reflexao-" + date.toString() + ".png")
-        FileOutputStream(file).use { out ->
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-        }
+        FileOutputStream(file).use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
         bmp.recycle()
         return file
     }
